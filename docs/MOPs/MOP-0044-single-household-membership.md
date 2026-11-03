@@ -62,7 +62,7 @@ ORDER BY hm.user_id, hm.joined_at;
 The result decides Phase 3's backfill rules. Be especially careful with any row where both households have `member_count > 1`.
 
 ### Phase 1: Deterministic household selection (interim fix; can ship alone)
-**Files affected:** new migration `0NN_deterministic_household_lookup.sql` (written locally only; the user deploys)
+**Files affected:** new migration `0NN_deterministic_household_lookup.sql` (written locally only; the user deploys). **At implementation time, confirm the next free migration number by checking `ls supabase/migrations | tail` rather than trusting this placeholder — as of 2026-11-03 the highest deployed migration is `059` (`meal_plan_entries_base_servings`), so Phase 1's migration starts at `060` at the earliest, but re-verify since other work may land first.
 
 `CREATE OR REPLACE` the three live definitions, replacing each bare `LIMIT 1` with a shared ordering:
 - `get_my_household()` — current body in migration 033:29-33
@@ -98,10 +98,11 @@ Sequence this after MOP-0011's pending read-parity check, so there aren't two un
 Removing a member, or a member leaving, must give that user a fresh solo household in the same transaction. Owners can't leave without transferring first (MOP-0014 RPC). After this, `get_my_household()` never returns `NULL` for an active user, so check what the frontend does with `NULL` and whether that branch is still needed.
 
 ### Phase 5: Tests + docs
-**Files affected:** `src/services/__tests__/api.test.ts`, `src/pages/__tests__/Household.test.tsx`, `docs/DATA_MODEL.md`, `docs/RUNBOOK.md`
+**Files affected:** `src/services/__tests__/api.test.ts`, `src/pages/__tests__/Household.test.tsx`, `docs/DATA_MODEL.md`, `docs/API.md`, `docs/RUNBOOK.md`
 
 - Unit tests for the new `api.ts` error mapping (accept refused because the user's household has members) and for the remove path calling the RPC.
 - `DATA_MODEL.md`: document the one-household invariant and the constraint.
+- `API.md`: `respond_to_household_invite`'s accept path gains a new refusal case (current household has other members) — document the new error code/message so API consumers know to expect and surface it, not just that the happy path still works. (Flagged by a concurrent session reviewing this MOP 2026-11-03 — originally raised against an earlier multi-household draft where the RPC's whole return shape would have changed; the actual change post-revert is smaller, just a new error case, but the doc-update obligation is the same in kind.)
 - `RUNBOOK.md`: add the Phase 0 diagnostic query under household debugging.
 
 ---
