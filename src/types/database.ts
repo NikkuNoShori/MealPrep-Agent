@@ -11,7 +11,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.1"
   }
   graphql_public: {
     Tables: {
@@ -471,6 +471,7 @@ export type Database = {
       }
       meal_plan_entries: {
         Row: {
+          base_servings: number | null
           cook_time: number | null
           created_at: string
           date: string | null
@@ -488,6 +489,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          base_servings?: number | null
           cook_time?: number | null
           created_at?: string
           date?: string | null
@@ -505,6 +507,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          base_servings?: number | null
           cook_time?: number | null
           created_at?: string
           date?: string | null
@@ -620,6 +623,7 @@ export type Database = {
           allergies: string[] | null
           avatar_url: string | null
           created_at: string | null
+          default_recipe_visibility: string
           dietary_restrictions: string[] | null
           display_name: string
           email: string
@@ -630,6 +634,7 @@ export type Database = {
           plan_period_config: Json | null
           randomizer_config: Json | null
           setup_completed: boolean
+          skip_servings_modal: boolean
           timezone: string | null
           updated_at: string | null
           username: string
@@ -638,6 +643,7 @@ export type Database = {
           allergies?: string[] | null
           avatar_url?: string | null
           created_at?: string | null
+          default_recipe_visibility?: string
           dietary_restrictions?: string[] | null
           display_name: string
           email: string
@@ -648,6 +654,7 @@ export type Database = {
           plan_period_config?: Json | null
           randomizer_config?: Json | null
           setup_completed?: boolean
+          skip_servings_modal?: boolean
           timezone?: string | null
           updated_at?: string | null
           username: string
@@ -656,6 +663,7 @@ export type Database = {
           allergies?: string[] | null
           avatar_url?: string | null
           created_at?: string | null
+          default_recipe_visibility?: string
           dietary_restrictions?: string[] | null
           display_name?: string
           email?: string
@@ -666,6 +674,7 @@ export type Database = {
           plan_period_config?: Json | null
           randomizer_config?: Json | null
           setup_completed?: boolean
+          skip_servings_modal?: boolean
           timezone?: string | null
           updated_at?: string | null
           username?: string
@@ -1081,7 +1090,6 @@ export type Database = {
           image_url: string
           ingredients: Json
           instructions: Json
-          visibility: string
           prep_time: number
           rating: number
           searchable_text: string
@@ -1091,6 +1099,7 @@ export type Database = {
           tags: string[]
           title: string
           updated_at: string
+          visibility: string
         }[]
       }
       get_dashboard_stats: { Args: never; Returns: Json }
@@ -1122,7 +1131,6 @@ export type Database = {
           image_url: string
           ingredients: Json
           instructions: Json
-          visibility: string
           prep_time: number
           rating: number
           recommendation_score: number
@@ -1132,6 +1140,7 @@ export type Database = {
           tags: string[]
           title: string
           updated_at: string
+          visibility: string
         }[]
       }
       get_shared_with_me: {
@@ -1186,7 +1195,6 @@ export type Database = {
           ingredient_match_score: number
           ingredients: Json
           instructions: Json
-          visibility: string
           prep_time: number
           rating: number
           searchable_text: string
@@ -1195,6 +1203,7 @@ export type Database = {
           tags: string[]
           title: string
           updated_at: string
+          visibility: string
         }[]
       }
       search_recipes_semantic: {
@@ -1213,7 +1222,6 @@ export type Database = {
           image_url: string
           ingredients: Json
           instructions: Json
-          visibility: string
           prep_time: number
           rating: number
           searchable_text: string
@@ -1223,36 +1231,37 @@ export type Database = {
           tags: string[]
           title: string
           updated_at: string
+          visibility: string
         }[]
       }
       search_recipes_text: {
         Args: { max_results?: number; search_query: string; user_uuid: string }
         Returns: {
-          id: string
-          user_id: string
-          title: string
+          cook_time: number
+          created_at: string
+          cuisine: string
           description: string
+          dietary_tags: string[]
+          difficulty: string
+          id: string
+          image_url: string
           ingredients: Json
           instructions: Json
-          prep_time: number
-          cook_time: number
-          total_time: number
-          servings: number
-          difficulty: string
-          cuisine: string
-          tags: string[]
-          dietary_tags: string[]
-          image_url: string
-          nutrition_info: Json
-          source_url: string
-          source_name: string
           is_favorite: boolean
-          slug: string
-          visibility: string
-          searchable_text: string
-          created_at: string
-          updated_at: string
+          nutrition_info: Json
+          prep_time: number
           rank_score: number
+          searchable_text: string
+          servings: number
+          slug: string
+          source_name: string
+          source_url: string
+          tags: string[]
+          title: string
+          total_time: number
+          updated_at: string
+          user_id: string
+          visibility: string
         }[]
       }
       set_user_id: { Args: { user_uuid: string }; Returns: undefined }
