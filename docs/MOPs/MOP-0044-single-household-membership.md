@@ -5,10 +5,10 @@
 | **MOP** | MOP-0044 |
 | **Title** | Single Household Membership — Deterministic Lookup, Invite-Accept Cleanup, UNIQUE(user_id) |
 | **Date Submitted** | 2026-10-30 |
-| **Date Updated** | 2026-10-30 |
+| **Date Updated** | 2026-11-03 (all open questions resolved — dependents move on join, manual entry gets a picker (MOP-0045), accept-with-members hard-refuses. Promoted draft → planned.) |
 | **Date Completed** | — |
 | **Submitted By** | surface-reviewer |
-| **Status** | draft |
+| **Status** | planned |
 
 > Status vocabulary defined in [docs/prompts/MOP_STATUS_LIFECYCLE.md](../prompts/MOP_STATUS_LIFECYCLE.md).
 
@@ -34,6 +34,7 @@ supabase/functions/household-invite/**
 src/services/api.ts (household section: getMyHousehold, respondToInvite, removeHouseholdMember)
 src/pages/Household.tsx
 src/pages/InviteAccept.tsx
+src/stores/authStore.ts (found 2026-11-02: a 4th undocumented LIMIT 1 household pick, see Notes)
 docs/DATA_MODEL.md
 ```
 
@@ -194,3 +195,9 @@ verification:
 - **HARD RULE:** every migration here is written locally only. The user runs Phase 0 and deploys Phases 1–4. No `supabase db push` / `--linked`.
 - Superseded `LIMIT 1` definitions in migration 025 (lines 40, 204) are historical. Only the latest definitions (033, 045, 051) matter.
 - `recipe-pipeline/stages/load.ts:56-59` already collects *all* the user's households for allergy checks, so it is unaffected.
+
+**Findings carried over from the 2026-11-02 multi-household exploration (still accurate and useful even though that direction wasn't pursued — see ADR-0010's Revision history):**
+- `get_my_household()` returns one JSON object (`{household, my_role, members, dependents, pending_invites}`, migration 033:88-94) and returns `NULL` when the user has no membership. Every consumer (`Household.tsx:93`, `Dashboard.tsx:12-14`, `RecipeList.tsx:166-170`, `useUpdateHouseholdPermissions`'s optimistic cache update at `api.ts:2636-2657`) expects exactly this single-object shape — confirms Phase 1's `CREATE OR REPLACE` (same return shape, just a deterministic pick) is a safe, non-breaking change for all of them.
+- `src/stores/authStore.ts` independently fetches a household membership three times (lines 79-84, 140-145, 287-292), each via its own `.limit(1).maybeSingle()` query — a *fourth* undiscovered `LIMIT 1` household pick, not one of the three RPCs this MOP's Scope of Work currently names. Grep found no component that actually reads `authStore.household` — it looks like dead state. **Add to Phase 1 or Phase 5:** either delete this dead state, or bring it under the same deterministic-ordering fix for consistency (low priority either way since nothing currently consumes it, but worth a decision rather than leaving a fourth undocumented `LIMIT 1` site in the codebase).
+- `InviteAccept.tsx`'s accept flow is **fully automatic on page load** (a `useEffect` fires `acceptMutation.mutate()` as soon as the user is authenticated, no button, no confirmation step — `InviteAccept.tsx:76-109`) — confirms Phase 2's "refuse with a clear error" behavior needs a new UI state in this file (replacing the auto-accept effect's unconditional success path), not just a backend error that nothing currently displays.
+- Two independent accept implementations exist and both need Phase 2's fix, not just one: the RPC `respond_to_household_invite` (used by the Household page's inbound-invite banner) and the `household-invite` edge function's own `/accept` route (used by `InviteAccept.tsx`, upserts via the service role directly, never calls the RPC). Confirms this MOP's existing plan to make the edge function call the shared RPC rather than duplicate the logic.

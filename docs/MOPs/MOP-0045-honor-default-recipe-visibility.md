@@ -5,10 +5,10 @@
 | **MOP** | MOP-0045 |
 | **Title** | Honor the Default Recipe Visibility Setting on Every Client Save Path |
 | **Date Submitted** | 2026-10-30 |
-| **Date Updated** | 2026-10-30 |
+| **Date Updated** | 2026-11-03 (Phase 3's open question resolved — user chose option (a), add a picker. Promoted draft → planned.) |
 | **Date Completed** | — |
 | **Submitted By** | surface-reviewer |
-| **Status** | draft |
+| **Status** | planned |
 
 > Status vocabulary defined in [docs/prompts/MOP_STATUS_LIFECYCLE.md](../prompts/MOP_STATUS_LIFECYCLE.md).
 
@@ -68,11 +68,7 @@ src/services/__tests__/api.test.ts
 ### Phase 3: Manual form
 **Files affected:** `RecipeForm.tsx`
 
-Two options:
-- (a) Add a `VisibilityPicker` to create mode, seeded the same way as Phase 2.
-- (b) Omit visibility and rely on Phase 1's `createRecipe` fallback.
-
-(a) is more consistent with the chat cards; (b) is smaller. **Open question for the user.**
+**Resolved 2026-11-02: option (a).** Add a `VisibilityPicker` to create mode, seeded the same way as Phase 2 (start from the resolved profile default, track `userTouched` so a late-arriving profile load never overwrites a choice the user already made). Chosen for consistency with every other save path (chat save card, batch import) — a user shouldn't lose the ability to see/override visibility at save time just because they used the manual-entry form instead of chat.
 
 ### Phase 4: Tests
 **Files affected:** `src/components/chat/__tests__/`, `src/services/__tests__/api.test.ts`
@@ -87,7 +83,7 @@ Two options:
 | Priority | Item | Effort | Impact |
 |----------|------|--------|--------|
 | P2 | Phases 1–2, 4 | Small | Medium: fixes a stated-but-broken setting on the two main save paths |
-| P2 | Phase 3 | Small | Low–Medium |
+| P2 | Phase 3 | Small | Medium (resolved 2026-11-02 to the full-picker option — consistent UX across every save path, not just a silent default) |
 
 ---
 
@@ -132,6 +128,12 @@ verification:
     path: src/components/chat/BatchImportPanel.tsx
     pattern: 'visibility \?\? "private"'
     expect: absent
+
+  - id: manual-form-has-visibility-picker
+    type: grep
+    path: src/components/recipes/RecipeForm.tsx
+    pattern: VisibilityPicker
+    expect: present
 ```
 
 ## Manual Follow-up (non-blocking)
@@ -146,6 +148,7 @@ verification:
 - [ ] `/integrity-check` passes for `chat-rag` and `recipes-library`
 - [ ] Every client save path starts from the profile default; an explicit user choice always wins
 - [ ] `createRecipe` applies the profile default when visibility is omitted
+- [ ] Manual recipe entry (`RecipeForm.tsx`) shows a visibility picker in create mode, seeded from the profile default, consistent with the chat save card and batch import
 - [ ] `security-auditor api` run (touches `src/services/api.ts`)
 - [ ] CHANGELOG entry added
 

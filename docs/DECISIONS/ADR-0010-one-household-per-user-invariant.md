@@ -3,7 +3,7 @@
 **Status:** proposed
 **Created:** 2026-10-30
 **Author:** Nick Neal
-**Last reviewed:** 2026-10-30
+**Last reviewed:** 2026-11-02 (reverted back to the original "one household per user" decision after a same-day detour into multi-household support — see "Revision history" below for the full back-and-forth)
 **Related MOP:** MOP-0044
 
 ## Context
@@ -38,12 +38,12 @@ This project's own production household has exactly this case: a second member w
 
 **Exposure assessment:** this bug hides data the user is allowed to see. It does not show data they aren't allowed to see. RLS is the more permissive layer, and it's correct under multi-membership semantics. While the extra household is a single-member solo household, no recipe leaks to anyone new.
 
-## Decision (proposed)
+## Decision
 
 1. **A user belongs to exactly one household.** This is the product model the UI, copy and RPCs already use. The schema should enforce it rather than leave it as an unwritten assumption.
 2. **Joining replaces the solo household.** When a user accepts an invite:
    - If their current household is a **disposable solo household**, remove it in the same transaction as the insert. Disposable means: the user is its only member, it has no pending outgoing invites, and the user is its `created_by`.
-   - Before deleting, **re-parent** that household's `family_members` rows (dependents and dietary profiles; `ON DELETE CASCADE`, migration 009:92) to the household being joined, so they aren't silently destroyed. (See Open questions.)
+   - Before deleting, **re-parent** that household's `family_members` rows (dependents and dietary profiles; `ON DELETE CASCADE`, migration 009:92) to the household being joined, so they aren't silently destroyed.
    - If their current household has **other members**, refuse the accept with a clear error ("Leave or transfer your current household first"). Ownership transfer already exists (MOP-0014).
 3. **Leaving re-creates a solo household.** When a user is removed from, or leaves, a shared household, give them a fresh solo household. This keeps "every user has exactly one household" true, so `get_my_household()` never returns `NULL` for an active user.
 4. **Enforce with a constraint** once existing data is cleaned up: `UNIQUE (user_id)` on `household_members`. All three `LIMIT 1` lookups then become deterministic by construction.
@@ -69,20 +69,29 @@ This project's own production household has exactly this case: a second member w
 | Option | Why rejected |
 |---|---|
 | **A. Only add `ORDER BY` to the three RPCs** | Fixes what users see, not the root cause. Every new household lookup has to remember the rule. Solo households pile up and RLS still evaluates them. Kept as the interim step (Decision 5), not the end state. |
-| **B. Support multi-household membership for real** (household switcher, active-household preference, scope RLS to the active household) | Big UX and RLS redesign, with no current user demand. Scoping RLS to an "active" household also adds session state to a policy that is stateless today. Revisit if demand appears. |
+| **B. Support multi-household membership for real** (household switcher, active-household preference, scope RLS to the active household) | **Explored in depth 2026-11-02** (see Revision history below) — a full survey found it touches a household switcher UI, two independent accept-flow rewrites, three RPC redesigns (list-return or parameterized), and an unresolved question about whether recipe feeds/dashboard counts should follow the switcher or show a union across all memberships. The user concluded, after seeing that actual scope, that it wasn't worth it relative to the value — reverted to this option. Revisit only if real demand reappears with the scope now understood up front. |
 | **C. Don't create a solo household at signup; create it lazily** | Doesn't fix users who already have one, and the Household page and dietary profiles assume one exists. Could be added later; it's compatible with this decision. |
 | **D. Narrow RLS to the household the RPC picked** | Makes RLS depend on a nondeterministic choice. Worse in every way. |
 
 ## Trigger for revisit
 
-- A user asks to share recipes with two separate households at once → reopen Alternative B.
+- A user asks to share recipes with two separate households at once → reopen Alternative B, but scope it with the concrete detail already gathered during the 2026-11-02 exploration (see MOP-0044's git history / this file's prior revision) rather than re-deriving it from scratch.
 
 ## Open questions
 
-1. When joining, should `family_members` from the solo household move to the joined household (proposed) or be deleted? Or should the accept be blocked while the user has dependents?
-2. Should the accept refuse, or offer to transfer, when the user's current household has other members?
+Both resolved by user decision:
+
+1. ~~When joining, should `family_members` from the solo household move to the joined household (proposed) or be deleted? Or should the accept be blocked while the user has dependents?~~ — **Resolved 2026-11-02: move (re-parent) to the joined household**, as originally proposed in Decision item 2.
+2. ~~Should the accept refuse, or offer to transfer, when the user's current household has other members?~~ — **Resolved 2026-11-03: refuse with a clear error** ("Leave or transfer your current household first"), as originally proposed in Decision item 2. Ownership transfer remains available as a separate, existing flow (MOP-0014) if the user needs it before retrying.
+
+No open questions remain. This ADR is ready to move from `proposed` to `accepted` once MOP-0044 ships (per the status lifecycle, an ADR backing a MOP typically moves to `accepted` alongside that MOP's completion, not before).
+
+## Revision history
+
+- **2026-10-30:** Original decision drafted — one household per user, enforced via `UNIQUE(user_id)`.
+- **2026-11-02 (first revision):** User requested real multi-household support instead (switcher UI, union-visibility, three-way accept choice). Decision rewritten accordingly; a follow-up `household-sme` survey was dispatched to ground the implementation detail (switcher placement, RPC consumer shapes, accept-flow insertion points) before writing MOP-0044's phases.
+- **2026-11-02 (reverted, same day):** After seeing the survey's actual scope — a switcher UI, two rewritten accept flows, three redesigned RPCs, and a still-unresolved feed-scoping question — the user concluded it wasn't worth the complexity and reverted to the original one-household-per-user decision. This file now reflects that reversion; the multi-household exploration is preserved here (Alternatives, Trigger for revisit) rather than deleted, so a future revisit doesn't have to redo the research.
 
 ## Related
 
 - **MOP:** MOP-0044 (implementation), MOP-0014 (ownership-transfer RPC, reused for the "has other members" case), MOP-0042 (tour copy depends on this)
-- **Files impacted:** migrations 023 (`handle_new_user`), 033, 045, 050, 051; `supabase/functions/household-invite/index.ts`; `src/services/api.ts` (`removeHouseholdMember`, `getMyHousehold`)
