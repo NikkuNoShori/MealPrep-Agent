@@ -1,10 +1,30 @@
 title = "MealPrep Agent gitleaks config"
 
+# Keep the built-in detection rules. Without this the file defines no rules and finds nothing.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "google-oauth-client-secret"
+description = "Google OAuth client secret"
+regex = '''GOCSPX-[A-Za-z0-9_\-]{20,}'''
+keywords = ["gocspx-"]
+
+[[rules]]
+id = "database-url-password"
+description = "Database address that includes a password"
+regex = '''postgres(?:ql)?://[^\s:@/'"]+:([^\s@/'"\[\]<>${}]{8,})@'''
+secretGroup = 1
+keywords = ["postgres"]
+
+[[rules]]
+id = "openrouter-api-key"
+description = "OpenRouter API key"
+regex = '''sk-or-v1-[0-9a-f]{64}'''
+keywords = ["sk-or-v1-"]
+
 [allowlist]
 description = "Known safe test placeholders and docs examples"
-paths = [
-  '''^docs/.*$''',
-]
 regexes = [
   '''test-anon-key''',
   '''fake-token''',
@@ -12,4 +32,3 @@ regexes = [
   # Public Supabase CLI local demo keys (supabase start) — not production secrets
   '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZS1kZW1v''',
 ]
-
