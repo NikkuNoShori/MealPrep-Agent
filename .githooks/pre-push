@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+# Scans the commits being pushed (catches any made without the commit hook), then runs the
+# project's own checks from scripts/checks.sh if it exists. Keep that file the same as CI.
+# Emergency only: git push --no-verify (write down why).
+set -eu
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-push: gitleaks is not installed." >&2
+  exit 1
+fi
+
+zero=0000000000000000000000000000000000000000
+while read -r _ local_sha _ remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue   # deleting a branch
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha" 2>/dev/null; then
+    range="$local_sha --not --remotes"     # new branch, or remote commit not fetched
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  gitleaks git --log-opts="$range" --config .gitleaks.toml --redact=100 --no-banner --verbose
+done
+
+if [ -f scripts/checks.sh ]; then
+  sh scripts/checks.sh </dev/null
+fi

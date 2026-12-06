@@ -1,13 +1,20 @@
 #!/usr/bin/env sh
+# Blocks a commit that contains a secret. A missing scanner or settings file also blocks:
+# a skipped check must not look like a pass.
+# Emergency only: git commit --no-verify (write down why).
 set -eu
 
-# Secret scan staged changes before commit.
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
 if ! command -v gitleaks >/dev/null 2>&1; then
-  echo "gitleaks is not installed. Install it first:"
-  echo "https://github.com/gitleaks/gitleaks#installing"
+  echo "pre-commit: gitleaks is not installed (https://github.com/gitleaks/gitleaks#installing)." >&2
+  echo "If you just installed it, open a new terminal." >&2
+  exit 1
+fi
+if [ ! -f .gitleaks.toml ]; then
+  echo "pre-commit: .gitleaks.toml is missing." >&2
   exit 1
 fi
 
-echo "Running gitleaks on staged changes..."
-gitleaks protect --staged --config .gitleaks.toml --redact
-
+exec gitleaks git --staged --config .gitleaks.toml --redact=100 --no-banner --verbose

@@ -1,15 +1,36 @@
-title = "MealPrep Agent gitleaks config"
+title = "Security checks: secret scan settings"
 
+# Keep the built-in rules. A file without this and without its own rules detects nothing.
+[extend]
+useDefault = true
+
+# Key types the built-in rules missed in testing
+[[rules]]
+id = "google-oauth-client-secret"
+description = "Google OAuth client secret"
+regex = '''GOCSPX-[A-Za-z0-9_\-]{20,}'''
+keywords = ["gocspx-"]
+
+[[rules]]
+id = "database-url-password"
+description = "Database address that includes a password"
+regex = '''(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^\s:@/'"]*:([^\s@/'"\[\]<>${}]{8,})@'''
+secretGroup = 1
+keywords = ["://"]
+
+[[rules]]
+id = "openrouter-api-key"
+description = "OpenRouter API key"
+regex = '''sk-or-v1-[0-9a-f]{64}'''
+keywords = ["sk-or-v1-"]
+
+# Allow only exact placeholder values. Never allow a whole folder: real secrets have been found in docs/.
 [allowlist]
-description = "Known safe test placeholders and docs examples"
-paths = [
-  '''^docs/.*$''',
-]
+description = "Known placeholders"
 regexes = [
   '''test-anon-key''',
   '''fake-token''',
   '''sk-or-v1-(YOUR_KEY_HERE|your-key-here)''',
-  # Public Supabase CLI local demo keys (supabase start) — not production secrets
+  # Public Supabase local demo key, not a production secret
   '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZS1kZW1v''',
 ]
-
